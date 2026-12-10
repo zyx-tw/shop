@@ -15,7 +15,7 @@ Rules for changing this repository.
 
 ## Rules
 
-1. Read a shop only where its robots.txt and terms allow automated access. momo's terms forbid it (客戶服務條款 捌.4) and Taobao's robots.txt disallows every path: do not add a direct source for either.
+1. Read a shop only where its robots.txt and terms allow automated access. momo's terms of service forbid it (section 8, item 4) and Taobao's robots.txt disallows every path: do not add a direct source for either.
 2. Never log in to a shop, never send a cookie of a person's account, never touch a cart or checkout.
 3. Every request goes through `Polite`. Do not raise its rate cap or remove the pause after 403, 429 or 5xx.
 4. The answer names every source that failed. Never return an empty list when a source failed.
