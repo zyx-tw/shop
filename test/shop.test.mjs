@@ -200,6 +200,26 @@ test("a watch that fails 3 checks in a row makes a notice", async () => {
   assert.match(n[0].detail, /HTTP 502|paused/)
 })
 
+test("a check the client holds back is not a failure and stays due", async () => {
+  const { shop, fetch } = setup([
+    ["ecshweb.pchome.com.tw", PCHOME_SEARCH],
+    ["api.biggo.com", BIGGO_SEARCH],
+  ])
+  await shop.search({ query: "990" })
+  await shop.watch({ id: "biggo:tw_pec_momoshop-14533840", below: 100 })
+  const before = fetch.calls.length
+  Object.assign(shop.http.host("api.biggo.com"), { pauseUntil: 8.64e15, reason: "HTTP 429" })
+  for (let i = 0; i < 4; i++) {
+    const r = await shop.check({ all: true })
+    assert.equal(r.errors[0].deferred, true)
+  }
+  assert.equal(fetch.calls.length, before)
+  assert.equal(shop.pending().length, 0)
+  const [w] = (await shop.watches()).watches
+  assert.equal(w.failures, 0)
+  assert.equal(w.last_checked, null)
+})
+
 test("a PChome item has the sale price from search and the regular price from the button endpoint", async () => {
   const { shop } = setup([
     ["ecshweb.pchome.com.tw", PCHOME_SEARCH],
