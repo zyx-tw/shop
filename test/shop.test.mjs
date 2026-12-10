@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { openDb } from "../lib/db.mjs"
 import { Polite } from "../lib/http.mjs"
 import { createServer } from "../lib/server.mjs"
-import { Shop, similarity } from "../lib/shop.mjs"
+import { Shop } from "../lib/shop.mjs"
 
 const PCHOME_SEARCH = {
   TotalRows: 2,
@@ -35,9 +35,8 @@ const BIGGO_SEARCH = {
     biggoItem("tw_pec_ybuy", "10", 1, "gone", "Yahoo購物中心", { is_expired: true }),
   ],
 }
-const history = (key, title, price, points) => ({
-  [key]: { current_price: price, title, price_history: points.map(([x, y]) => ({ x, y })) },
-})
+// PChome's search, with the price of one product set by the test.
+const pchomeWith = (get) => () => ({ ...PCHOME_SEARCH, Prods: PCHOME_SEARCH.Prods.map((p) => (p.Id === "DRAH31-A900J9GWV" ? { ...p, Price: get() } : p)) })
 
 function fakeFetch(routes) {
   const calls = []
@@ -151,38 +150,10 @@ test("the client caches, keeps a per-minute cap and refuses a long wait", async 
   assert.match(fetch.calls[0].init.headers["user-agent"], /^shop-mcp\//)
 })
 
-test("history drops a BigGo record of another product", async () => {
-  const { shop } = setup([
-    ["ecshweb.pchome.com.tw", { TotalRows: 1, Prods: [{ Id: "DYAJCH-1900JLHPE", Name: "Apple 蘋果 AirPods Pro 3", Price: 6599, OriginPrice: 6599 }] }],
-    ["api.biggo.com", { result: true, list: [] }],
-    ["extension.biggo.com", (u, init) => history(JSON.parse(init.body).item[0], "Samsung 機械鍵盤 256GB 珍珠白", 9360, [[1789131583000, 7040]])],
-  ])
-  await shop.search({ query: "airpods pro 3" })
-  const h = await shop.history({ id: "pchome:DYAJCH-1900JLHPE" })
-  assert.equal(h.points.length, 0)
-  assert.ok(h.notes.some((n) => n.includes("different product")))
-})
-
-test("history keeps a matching BigGo record and its low and high", async () => {
-  const key = "tw_mall_shopeemall-1.2"
-  const day = 86_400_000
-  const t0 = Date.parse("2026-12-10T00:00:00Z")
-  const { shop } = setup([
-    ["ecshweb.pchome.com.tw", { TotalRows: 0 }],
-    ["api.biggo.com", BIGGO_SEARCH],
-    ["extension.biggo.com", history(key, "三星 990 PRO 2TB 公司貨", 15990, [[t0 - 200 * day, 12000], [t0 - 20 * day, 17990], [t0 - 2 * day, 15990]])],
-  ])
-  await shop.search({ query: "990" })
-  const h = await shop.history({ id: `biggo:${key}`, days: 90 })
-  assert.equal(h.points.length, 2, "a point older than 90 days is left out")
-  assert.equal(h.low, 15990)
-  assert.equal(h.high, 17990)
-})
-
 test("a watch fires once, Kilo acknowledges it, and it fires again after a rise", async () => {
   let price = 16149
   const { shop, clock } = setup([
-    ["ecshweb.pchome.com.tw", PCHOME_SEARCH],
+    ["ecshweb.pchome.com.tw", pchomeWith(() => price)],
     ["api.biggo.com", BIGGO_SEARCH],
     ["ecapi-cdn.pchome.com.tw", () => [{ Id: "DRAH31-A900J9GWV-000", Price: { M: 16990, P: price }, Qty: 5, ButtonType: "ForSale" }]],
   ])
@@ -229,16 +200,69 @@ test("a watch that fails 3 checks in a row makes a notice", async () => {
   assert.match(n[0].detail, /HTTP 502|paused/)
 })
 
+test("a PChome item has the sale price from search and the regular price from the button endpoint", async () => {
+  const { shop } = setup([
+    ["ecshweb.pchome.com.tw", PCHOME_SEARCH],
+    ["api.biggo.com", BIGGO_SEARCH],
+    ["ecapi-cdn.pchome.com.tw", [{ Id: "DRAH31-A900J9GWV-000", Price: { M: 22459, P: 16999 }, Qty: 5, ButtonType: "ForSale" }]],
+  ])
+  const it = await shop.item({ id: "pchome:DRAH31-A900J9GWV" })
+  assert.equal(it.price, 16149)
+  assert.equal(it.list_price, 16999)
+  assert.equal(it.in_stock, true)
+  assert.equal(it.stock, 5)
+})
+
+test("a BigGo item searches its title again for the price", async () => {
+  let price = 16814
+  const { shop, fetch } = setup([
+    ["ecshweb.pchome.com.tw", PCHOME_SEARCH],
+    ["api.biggo.com", () => ({ ...BIGGO_SEARCH, list: BIGGO_SEARCH.list.map((x) => (x.oid === "14533840" ? { ...x, price } : x)) })],
+  ])
+  await assert.rejects(shop.item({ id: "biggo:tw_pec_momoshop-14533840" }), /Search for it first/)
+  await shop.search({ query: "990" })
+  price = 15999
+  const it = await shop.item({ id: "biggo:tw_pec_momoshop-14533840" }, true)
+  assert.equal(it.price, 15999)
+  assert.equal(it.store, "momo購物網")
+  assert.match(fetch.calls.at(-1).url, /search\/%E3%80%90Samsung/)
+  await assert.rejects(shop.item({ id: "biggo:tw_pec_momoshop-999" }), /has not come up/)
+})
+
+test("history is the points the service recorded", async () => {
+  let price = 16149
+  const { shop, clock } = setup([
+    ["ecshweb.pchome.com.tw", pchomeWith(() => price)],
+    ["api.biggo.com", BIGGO_SEARCH],
+  ])
+  const empty = await shop.history({ id: "pchome:DRAH31-A900J9GWV" })
+  assert.equal(empty.points.length, 0)
+  await shop.search({ query: "990" })
+  clock.tick(2 * 3_600_000)
+  price = 15500
+  await shop.search({ query: "990 pro" })
+  const h = await shop.history({ id: "pchome:DRAH31-A900J9GWV", days: 30 })
+  assert.deepEqual(h.points.map((p) => p.price), [16149, 15500])
+  assert.equal(h.low, 15500)
+  assert.equal(h.high, 16149)
+})
+
+test("search drops a repeated offer and odd characters in titles", async () => {
+  const twice = biggoItem("tw_pec_ybuy", "77", 100, "\uFFFCSwitch 2\u0007 主機", "Yahoo購物中心")
+  const { shop } = setup([
+    ["ecshweb.pchome.com.tw", { TotalRows: 0 }],
+    ["api.biggo.com", { result: true, list: [twice, { ...twice, is_ad: true }] }],
+  ])
+  const r = await shop.search({ query: "switch" })
+  assert.equal(r.results.length, 1)
+  assert.equal(r.results[0].title, "Switch 2 主機")
+})
+
 test("ids are checked", async () => {
   const { shop } = setup([])
   await assert.rejects(shop.item({ id: "momo:123" }), /not an item id/)
   await assert.rejects(shop.item({ id: "pchome:../x" }), /not a PChome product id/)
   await assert.rejects(shop.unwatch({ id: "pchome:DRAH31-A900J9GWV" }), /No watch/)
-})
-
-test("titles compare by shared characters", () => {
-  assert.ok(similarity("Apple 蘋果 AirPods Pro 3", "(Apple) AirPods Pro 3 藍牙耳機") > 0.5)
-  assert.ok(similarity("Apple 蘋果 AirPods Pro 3", "Samsung 機械鍵盤 256GB 珍珠白") < 0.1)
 })
 
 test("HTTP: token, MCP tools and the check API", async () => {

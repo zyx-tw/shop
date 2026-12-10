@@ -19,7 +19,7 @@ Rules for changing this repository.
 2. Never log in to a shop, never send a cookie of a person's account, never touch a cart or checkout.
 3. Every request goes through `Polite`. Do not raise its rate cap or remove the pause after 403, 429 or 5xx.
 4. The answer names every source that failed. Never return an empty list when a source failed.
-5. Do not trust a BigGo history record without the title check in `history`: BigGo answers some keys with another product.
+5. Do not read BigGo's price history endpoint. It answers clients other than its browser extension with made-up products, and the service does not pose as a browser.
 6. Tests fake every source. No test sends a request off the machine.
 7. A new tool gets a test, a row in the README Tools table and a line in the MCP instructions.
 
