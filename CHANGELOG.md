@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/zyx-tw/shop/compare/v0.1.0...v0.2.0) (2026-12-10)
+
+
+### Features
+
+* publish as an npm package that runs locally over stdio ([#9](https://github.com/zyx-tw/shop/issues/9)) ([65b37ea](https://github.com/zyx-tw/shop/commit/65b37eabc35b3cf4dc2d43ce46a0e333a4e8db67))
+
 ## 0.1.0 (2026-12-10)
 
 
