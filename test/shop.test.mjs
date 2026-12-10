@@ -305,8 +305,22 @@ test("HTTP: token, MCP tools and the check API", async () => {
     assert.equal((await post("/mcp", {}, "wrong")).status, 401)
     const list = await (await post("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" })).json()
     assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ["history", "item", "search", "unwatch", "watch", "watches"])
-    const call = await (await post("/mcp", { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "search", arguments: { query: "990 pro" } } })).json()
-    assert.equal(JSON.parse(call.result.content[0].text).sources.pchome.ok, true)
+    assert.ok(list.result.tools.every((t) => t.outputSchema?.type === "object"), "every tool declares an outputSchema")
+    let n = 10
+    const tool = async (name, args) => {
+      const r = await (await post("/mcp", { jsonrpc: "2.0", id: n++, method: "tools/call", params: { name, arguments: args } })).json()
+      assert.equal(r.result.isError, undefined, `${name}: ${r.result.content?.[0]?.text ?? JSON.stringify(r.error)}`)
+      assert.deepEqual(JSON.parse(r.result.content[0].text), r.result.structuredContent)
+      return r.result.structuredContent
+    }
+    const found = await tool("search", { query: "990 pro" })
+    assert.equal(found.sources.pchome.ok, true)
+    assert.ok(found.results.every((o) => o.matched.length > 0))
+    await tool("item", { id: "biggo:tw_pec_momoshop-14533840" })
+    await tool("history", { id: "biggo:tw_pec_momoshop-14533840" })
+    await tool("watch", { id: "biggo:tw_pec_momoshop-14533840", below: 100 })
+    assert.equal((await tool("watches", {})).watches.length, 1)
+    assert.deepEqual(await tool("unwatch", { id: "biggo:tw_pec_momoshop-14533840" }), { removed: "biggo:tw_pec_momoshop-14533840" })
     const bad = await (await post("/mcp", { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "item", arguments: { id: "nope" } } })).json()
     assert.equal(bad.result.isError, true)
     assert.deepEqual(await (await post("/api/check", {})).json(), { checked: 0, errors: [], notices: [] })

@@ -24,8 +24,10 @@ For a person who lets an agent shop for them. The agent searches many shops in o
 
 ## Features
 
-- **Search many shops at once**: PChome 24h directly, plus BigGo, which covers Shopee Mall, momo, Yahoo, Coupang and more.
-- **Say what is missing**: every answer names the sources that failed and says whether BigGo listed momo or Shopee.
+- **Search many shops at once**: PChome 24h directly, plus BigGo, which covers Shopee, Ruten, momo, Yahoo, Coupang and more.
+- **Rank by fit**: model numbers, sizes and units in the query (5x20, 3A, XH2.54, EC11) must appear in a title. Offers that match none are dropped, so an empty list means no good match.
+- **Say what is missing**: every answer names the sources that failed and says whether BigGo listed momo, Shopee or Ruten.
+- **Typed results**: every tool declares an `outputSchema` and returns `structuredContent`, with the same JSON as text. Each tool description has an example.
 - **Read live price and stock**: PChome items come straight from PChome, with the sale price.
 - **Keep price history**: every search, item call and watch check records a point.
 - **Watch for a drop**: a timer asks the service to check, and each drop goes to the agent once.
@@ -96,7 +98,7 @@ flowchart LR
   E -- notice --> A
 ```
 
-Each host gets 1 queue: at most 6 requests a minute, 1.5 s apart. After HTTP 403, 429 or 5xx the host pauses for 2 minutes, doubling up to an hour. The service caches a search for 10 minutes. It holds only its token. It never logs in to a shop and never touches a cart.
+Each host gets 1 queue: requests go 1.5 s apart, at most 20 a minute, so a batch of 10 searches waits instead of failing. After HTTP 403, 429 or 5xx the host pauses for 2 minutes, doubling up to an hour. The service caches a search for 10 minutes. It holds only its token. It never logs in to a shop and never touches a cart.
 
 ## For AI agents
 
