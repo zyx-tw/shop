@@ -112,7 +112,7 @@ Facts for coding agents and LLM tools. The rules for changing the code are in [A
 - **Verify**: `curl -s http://127.0.0.1:8080/healthz` prints `"ok":true`
 - **Config**: `SHOP_TOKEN`, `SHOP_CHECK_HOURS`, `SHOP_DATA`, `SHOP_VERSION`, `PORT`
 - **Secrets**: `SHOP_TOKEN`, in the stack's `.env` and on the agent's side in its MCP config
-- **Limits**: momo appears only when BigGo lists it, because momo's terms forbid direct automated access. Shopee appears only through BigGo, and ordinary Shopee sellers are often missing. Taobao is out of scope. Shipping cost is unknown. History starts when the service first sees an item, because BigGo's history endpoint answers other clients with made-up records.
+- **Limits**: momo appears only when BigGo lists it, because momo's terms forbid direct automated access. Shopee appears only through BigGo, and ordinary Shopee sellers are often missing. Taobao, Tmall and 1688 are searched by the zyx utils tool `web_search` (scope `taobao` or `shop`), not by this server, because they need a real browser. Shipping cost is unknown. History starts when the service first sees an item, because BigGo's history endpoint answers other clients with made-up records.
 
 ## Development
 
