@@ -1,0 +1,31 @@
+# shop on Docker Compose: one web container and its database.
+#
+#   cp .env.example .env    # then set SHOP_TOKEN
+#   mkdir -p data && chown 1000:1000 data
+#   docker compose up -d
+#
+# The database is ./data/shop.db: a deploy or a restart keeps it. Back up ./data.
+name: shop
+
+services:
+  web:
+    image: ghcr.io/zyx-tw/shop:${SHOP_VERSION:-main}
+    init: true
+    stop_grace_period: 3s
+    restart: unless-stopped
+    environment:
+      SHOP_TOKEN: ${SHOP_TOKEN:-}
+      SHOP_VERSION: ${SHOP_VERSION:-main}
+      SHOP_CHECK_HOURS: ${SHOP_CHECK_HOURS:-6}
+    volumes:
+      - ./data:/data
+    ports:
+      - "${SHOP_BIND:-127.0.0.1}:${SHOP_PORT:-3170}:8080"
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s

@@ -1,0 +1,11 @@
+[Unit]
+Description=shop: check price watches every 30 minutes (each watch is due every SHOP_CHECK_HOURS)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+RandomizedDelaySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
