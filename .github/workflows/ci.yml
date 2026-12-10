@@ -7,11 +7,15 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # The npm package supports Node 22.13 and later; the image runs 24.
+    strategy:
+      matrix:
+        node: [22, 24]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       # Every source is faked: no request leaves the runner.

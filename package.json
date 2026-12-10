@@ -1,11 +1,51 @@
 {
-  "name": "shop",
+  "name": "@zyx-tw/shop",
   "version": "0.1.0",
-  "private": true,
+  "description": "MCP server that compares prices across Taiwan online shops (PChome 24h, and Shopee, momo, Ruten, Yahoo and more through BigGo), keeps price history and watches for drops, on your own machine with no account.",
+  "mcpName": "io.github.zyx-tw/shop",
   "type": "module",
   "license": "MIT",
+  "bin": {
+    "shop-mcp": "bin/shop-mcp.mjs"
+  },
+  "files": [
+    "bin/shop-mcp.mjs",
+    "lib/datadir.mjs",
+    "lib/db.mjs",
+    "lib/http.mjs",
+    "lib/mcp.mjs",
+    "lib/relevance.mjs",
+    "lib/shop.mjs",
+    "lib/sources.mjs"
+  ],
   "engines": {
-    "node": ">=24"
+    "node": ">=22.13"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zyx-tw/shop.git"
+  },
+  "homepage": "https://github.com/zyx-tw/shop#readme",
+  "bugs": "https://github.com/zyx-tw/shop/issues",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "shopping",
+    "price-comparison",
+    "price-tracker",
+    "taiwan",
+    "pchome",
+    "shopee",
+    "momo",
+    "biggo",
+    "比價",
+    "購物",
+    "claude",
+    "codex"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "start": "node app.mjs",

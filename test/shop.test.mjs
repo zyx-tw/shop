@@ -5,6 +5,15 @@ import { openDb } from "../lib/db.mjs"
 import { Polite } from "../lib/http.mjs"
 import { createServer } from "../lib/server.mjs"
 import { Shop } from "../lib/shop.mjs"
+import { spawn } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
+import { dataDir } from "../lib/datadir.mjs"
+import { makeServer } from "../lib/mcp.mjs"
+import { HOSTED_MCP, HOSTED_TEXT } from "../lib/hosted.mjs"
 
 const PCHOME_SEARCH = {
   TotalRows: 2,
@@ -60,8 +69,9 @@ function setup(routes, o = {}) {
   let now = Date.parse("2026-12-10T00:00:00Z")
   const clock = { now: () => now, tick: (ms) => (now += ms) }
   const fetch = fakeFetch(routes)
-  const http = new Polite({ fetch, now: clock.now, sleep: async (ms) => clock.tick(ms), gapMs: 0, perMinute: 100, ...o })
-  const shop = new Shop({ db: openDb(":memory:"), http, now: clock.now })
+  const { local = false, ...rest } = o
+  const http = new Polite({ fetch, now: clock.now, sleep: async (ms) => clock.tick(ms), gapMs: 0, perMinute: 100, ...rest })
+  const shop = new Shop({ db: openDb(":memory:"), http, now: clock.now, text: local ? {} : HOSTED_TEXT })
   return { shop, fetch, clock, http }
 }
 
@@ -328,4 +338,76 @@ test("HTTP: token, MCP tools and the check API", async () => {
   } finally {
     server.close()
   }
+})
+
+const WATCH_ROUTES = (get) => [
+  ["ecshweb.pchome.com.tw", pchomeWith(get)],
+  ["api.biggo.com", BIGGO_SEARCH],
+  ["ecapi-cdn.pchome.com.tw", () => [{ Id: "DRAH31-A900J9GWV-000", Price: { M: 16990, P: get() }, Qty: 5, ButtonType: "ForSale" }]],
+]
+
+test("local: the watches tool checks what is due and reports a drop once", async () => {
+  let price = 16149
+  const { shop, clock } = setup(WATCH_ROUTES(() => price), { local: true })
+  const w = await shop.watch({ id: "pchome:DRAH31-A900J9GWV", below: 16000 })
+  assert.match(w.note, /watches tool/)
+  assert.doesNotMatch(w.note, /Kilo/)
+  price = 15500
+  let r = await shop.checkAndList()
+  assert.equal(r.reached.length, 1)
+  assert.equal(r.reached[0].price, 15500)
+  assert.equal(r.watches[0].last_price, 15500)
+  clock.tick(7 * 3_600_000)
+  r = await shop.checkAndList()
+  assert.equal(r.reached.length, 0, "a drop is reported once")
+})
+
+const connect = async (local) => {
+  const { shop } = setup(WATCH_ROUTES(() => 16149), { local })
+  const client = new Client({ name: "test", version: "0" })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await makeServer(shop, "test", local ? null : HOSTED_MCP).connect(a)
+  await client.connect(b)
+  return client
+}
+
+test("local: the instructions and tools never mention Kilo or Taobao; hosted keeps them", async () => {
+  const local = await connect(true)
+  const hosted = await connect(false)
+  const l = JSON.stringify([local.getInstructions(), await local.listTools()])
+  const h = JSON.stringify([hosted.getInstructions(), await hosted.listTools()])
+  assert.deepEqual(l.match(/Kilo|Taobao|web_search|zyx/gi), null)
+  assert.match(h, /Kilo/)
+  assert.match(h, /web_search/)
+  const r = await local.callTool({ name: "watches", arguments: {} })
+  assert.deepEqual(r.structuredContent, { watches: [], reached: [], errors: [] })
+})
+
+test("local: the data directory is fixed per person and SHOP_DATA moves it", () => {
+  assert.equal(dataDir({ SHOP_DATA: "/x" }, "linux", "/h"), "/x")
+  assert.equal(dataDir({}, "linux", "/h"), "/h/.local/share/zyx-tw-shop")
+  assert.equal(dataDir({ XDG_DATA_HOME: "/d" }, "linux", "/h"), "/d/zyx-tw-shop")
+  assert.equal(dataDir({}, "darwin", "/h"), "/h/Library/Application Support/zyx-tw-shop")
+  assert.match(dataDir({ LOCALAPPDATA: "C:\\L" }, "win32", "C:\\h"), /zyx-tw-shop$/)
+})
+
+test("local: the npm bin speaks MCP on stdio and writes nothing else to stdout", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shop-bin-"))
+  const bin = new URL("../bin/shop-mcp.mjs", import.meta.url).pathname
+  const child = spawn(process.execPath, [bin], { env: { ...process.env, SHOP_DATA: dir }, stdio: ["pipe", "pipe", "pipe"] })
+  let out = ""
+  child.stdout.on("data", (d) => (out += d))
+  const send = (m) => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n")
+  send({ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } } })
+  send({ method: "notifications/initialized" })
+  send({ id: 2, method: "tools/list" })
+  const deadline = Date.now() + 10_000
+  while (!out.includes('"id":2') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50))
+  child.stdin.end()
+  await new Promise((r) => child.on("close", r))
+  const lines = out.trim().split("\n").map((l) => JSON.parse(l))
+  const tools = lines.find((m) => m.id === 2).result.tools.map((t) => t.name).sort()
+  assert.deepEqual(tools, ["history", "item", "search", "unwatch", "watch", "watches"])
+  assert.ok(fs.existsSync(path.join(dir, "shop.db")), "the database is in SHOP_DATA")
+  fs.rmSync(dir, { recursive: true })
 })
