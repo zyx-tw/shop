@@ -26,8 +26,8 @@ For a person who lets an agent shop for them. The agent searches many shops in o
 
 - **Search many shops at once**: PChome 24h directly, plus BigGo, which covers Shopee Mall, momo, Yahoo, Coupang and more.
 - **Say what is missing**: every answer names the sources that failed and says whether BigGo listed momo or Shopee.
-- **Read live price and stock**: PChome items come straight from PChome.
-- **Show price history**: BigGo's record, checked against the title, plus the service's own points.
+- **Read live price and stock**: PChome items come straight from PChome, with the sale price.
+- **Keep price history**: every search, item call and watch check records a point.
 - **Watch for a drop**: a timer asks the service to check, and each drop goes to the agent once.
 
 ## Quick start
@@ -64,7 +64,7 @@ claude mcp add --scope user --transport http shop http://127.0.0.1:3170/mcp --he
 |------|------|---------|
 | `search` | Offers from every source: id, shop, seller, title, price, rating, url, and which sources answered | read |
 | `item` | The current price of one id. A PChome id also has live stock | read |
-| `history` | Price points, low and high over the last days | read |
+| `history` | The points the service recorded, with the low and high | read |
 | `watch` | Tell the agent when the price is at or under a target | write |
 | `watches` | The watches with their last price and check | read |
 | `unwatch` | Stop a watch | destroy |
@@ -96,13 +96,13 @@ flowchart LR
   E -- notice --> A
 ```
 
-Each host gets 1 queue: at most 6 requests a minute, 1.5 s apart. After HTTP 403, 429 or 5xx the host pauses for 2 minutes, doubling up to an hour. The service caches a search for 10 minutes and a history for a day. It holds only its token. It never logs in to a shop and never touches a cart.
+Each host gets 1 queue: at most 6 requests a minute, 1.5 s apart. After HTTP 403, 429 or 5xx the host pauses for 2 minutes, doubling up to an hour. The service caches a search for 10 minutes. It holds only its token. It never logs in to a shop and never touches a cart.
 
 ## For AI agents
 
 Facts for coding agents and LLM tools. The rules for changing the code are in [AGENTS.md](AGENTS.md).
 
-- **Summary**: An MCP server that searches PChome 24h and BigGo, reads price history and watches prices for one person.
+- **Summary**: An MCP server that searches PChome 24h and BigGo, keeps price history and watches prices for one person.
 - **Type**: mcp
 - **Interfaces**: MCP `shop` at `/mcp` (streamable HTTP, bearer token), HTTP `/api/check`, `/api/ack`, `/healthz`
 - **Install**: `docker compose up -d`
@@ -110,7 +110,7 @@ Facts for coding agents and LLM tools. The rules for changing the code are in [A
 - **Verify**: `curl -s http://127.0.0.1:8080/healthz` prints `"ok":true`
 - **Config**: `SHOP_TOKEN`, `SHOP_CHECK_HOURS`, `SHOP_DATA`, `SHOP_VERSION`, `PORT`
 - **Secrets**: `SHOP_TOKEN`, in the stack's `.env` and on the agent's side in its MCP config
-- **Limits**: momo appears only when BigGo lists it, because momo's terms forbid direct automated access. Shopee appears only through BigGo, and ordinary Shopee sellers are often missing. Taobao is out of scope. Shipping cost is unknown. BigGo sometimes answers history with another product's record, and the service drops a record whose title does not match.
+- **Limits**: momo appears only when BigGo lists it, because momo's terms forbid direct automated access. Shopee appears only through BigGo, and ordinary Shopee sellers are often missing. Taobao is out of scope. Shipping cost is unknown. History starts when the service first sees an item, because BigGo's history endpoint answers other clients with made-up records.
 
 ## Development
 
