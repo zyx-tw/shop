@@ -9,6 +9,8 @@
 [![Glama](https://img.shields.io/badge/Glama-MCP%20server-blue?style=flat-square)](https://glama.ai/mcp/servers/zyx-tw/shop)
 [![License](https://img.shields.io/github/license/zyx-tw/shop?style=flat-square)](LICENSE)
 
+**English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md)
+
 </div>
 
 ```text
