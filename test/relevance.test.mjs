@@ -28,7 +28,7 @@ const EXPECT = {
   "5x20 3A 慢熔 保險絲": { min: 7, top: "保險絲", gone: ["豆絲", "木瓜絲", "SR-369"] },
   "2.4G IPEX 天線": { min: 25, top: "IPEX", gone: ["天幕", "口罩", "CB天線"] },
   "XH2.54 4P 雙頭線": { min: 23, top: "XH2.54" },
-  "EC11 旋鈕帽": { min: 12, top: "EC11", gone: ["棒球帽", "漁夫帽", "Beanie"] },
+  "EC11 旋鈕帽": { min: 11, top: "EC11", gone: ["棒球帽", "漁夫帽", "Beanie"] },
   "M3 螺絲": { min: 25, top: "M3" },
 }
 

@@ -411,3 +411,88 @@ test("local: the npm bin speaks MCP on stdio and writes nothing else to stdout",
   assert.ok(fs.existsSync(path.join(dir, "shop.db")), "the database is in SHOP_DATA")
   fs.rmSync(dir, { recursive: true })
 })
+
+// The 12-11 review (https://dev.zyx.tw/shop-review-1211): an everyday word emptied a
+// search, cases came before the product, a 1TB price passed for 2TB and Coupang links
+// went to the App Store.
+const fitSearch = (list, prods = []) =>
+  setup([
+    ["ecshweb.pchome.com.tw", { TotalRows: prods.length, Prods: prods }],
+    ["api.biggo.com", { result: true, list }],
+  ]).shop
+
+test("search: an everyday Latin word is not a model number", async () => {
+  const shop = fitSearch([
+    biggoItem("tw_pec_coupang", "1", 50, "透明燈泡串燈 遙控防水電池款 房間佈置", "酷澎 Coupang"),
+    biggoItem("tw_pec_ybuy", "2", 229, "LED聖誕燈串600cm 小星星圓球燈 耶誕燈泡串裝飾氛圍燈", "Yahoo購物中心"),
+    biggoItem("tw_pec_ybuy", "3", 99, "香Q豆絲250g", "Yahoo購物中心"),
+  ])
+  const r = await shop.search({ query: "LED 燈泡串燈 透明 房間" })
+  assert.deepEqual(r.results.map((o) => o.id), ["biggo:tw_pec_coupang-1", "biggo:tw_pec_ybuy-2"])
+})
+
+test("search: when nothing fits a long query, it searches its longest Chinese run once", async () => {
+  const lights = biggoItem("tw_pec_ybuy", "1", 199, "LED 燈泡串燈 10米", "Yahoo購物中心")
+  const { shop, fetch } = setup([
+    ["ecshweb.pchome.com.tw", (url) => (new URL(url).searchParams.get("q") === "燈泡串燈" ? { TotalRows: 0 } : { TotalRows: 1, Prods: [{ Id: "DXAB12-A900AAAAA", Name: "台塑 垃圾袋 透明", Price: 99 }] })],
+    ["api.biggo.com", (url) => (decodeURIComponent(url).includes("/燈泡串燈/") ? { result: true, list: [lights] } : { result: true, list: [] })],
+  ])
+  const r = await shop.search({ query: "LED 燈泡串燈 透明 房間" })
+  assert.deepEqual(r.results.map((o) => o.id), ["biggo:tw_pec_ybuy-1"])
+  assert.ok(r.notes.some((n) => n.includes('searched "燈泡串燈"')), r.notes.join("\n"))
+  assert.equal(fetch.calls.length, 4)
+})
+
+test("search: the product comes before its cases, and an all-accessory answer says so", async () => {
+  const shop = fitSearch([
+    biggoItem("tw_pec_coupang", "1", 44, "AirPods Pro 2 耳機保護套 附掛勾", "酷澎 Coupang"),
+    biggoItem("tw_pec_ybuy", "2", 6990, "Apple AirPods Pro 2 USB-C", "Yahoo購物中心"),
+    biggoItem("tw_pec_ybuy", "3", 406, "適用 Oral-B 歐樂B 電動牙刷刷頭", "Yahoo購物中心"),
+  ])
+  for (const sort of ["relevance", "price"]) {
+    const r = await shop.search({ query: "AirPods Pro 2", sort })
+    assert.equal(r.results[0].id, "biggo:tw_pec_ybuy-2", sort)
+    assert.equal(r.results[1].accessory, true)
+    assert.equal(r.results[0].accessory, undefined)
+  }
+  const only = await shop.search({ query: "Oral-B 刷頭" })
+  assert.equal(only.results[0].accessory, true)
+  assert.ok(only.notes.some((n) => n.startsWith("Every match is an accessory")), only.notes.join("\n"))
+  // A query that asks for the accessory gets it as a product.
+  const cases = await shop.search({ query: "AirPods Pro 2 保護套" })
+  assert.equal(cases.results.find((o) => o.id === "biggo:tw_pec_coupang-1").accessory, undefined)
+})
+
+test("search: a listing of several sizes is marked and sorts after exact prices", async () => {
+  const shop = fitSearch([
+    biggoItem("tw_pec_ybuy", "1", 9650, "SAMSUNG 三星 990 PRO 1TB 2TB 4TB SSD", "Yahoo購物中心"),
+    biggoItem("tw_pec_ybuy", "2", 15990, "三星 990 PRO 2TB 公司貨", "Yahoo購物中心"),
+    biggoItem("tw_pec_ybuy", "3", 15000, "990 PRO 2TB 散熱片版", "Yahoo購物中心", { price_range_min: 15000, price_range_max: 17000 }),
+  ])
+  const r = await shop.search({ query: "990 PRO 2TB", sort: "price" })
+  // The 2TB at 15,990 first, though the 1TB/2TB/4TB listing shows 9,650.
+  assert.deepEqual(r.results.map((o) => o.id), ["biggo:tw_pec_ybuy-2", "biggo:tw_pec_ybuy-1", "biggo:tw_pec_ybuy-3"])
+  assert.equal(r.results[0].multi_option, undefined)
+  assert.equal(r.results[1].multi_option, true)
+  assert.equal(r.results[2].multi_option, true)
+  assert.deepEqual(r.results[2].price_range, [15000, 17000])
+  assert.ok(r.notes.some((n) => n.startsWith("multi_option")), r.notes.join("\n"))
+})
+
+test("search: results leave out empty fields and default to 8", async () => {
+  const list = Array.from({ length: 12 }, (_, i) => biggoItem("tw_pec_ybuy", String(i), 100 + i, `990 PRO 2TB 第${i}家`, "Yahoo購物中心"))
+  const r = await fitSearch(list).search({ query: "990 PRO 2TB" })
+  assert.equal(r.results.length, 8)
+  for (const o of r.results) {
+    for (const [k, v] of Object.entries(o)) assert.notEqual(v, null, k)
+    assert.ok(!("ad" in o) && !("seller" in o) && !("rating" in o), Object.keys(o).join(","))
+  }
+})
+
+test("search: a Coupang app link becomes its product page", async () => {
+  const deep = encodeURIComponent("coupang://product?pId=735257309364250&itemId=735257309233181&vendorItemId=735257309331477")
+  const purl = `https://coupang.onelink.me/yowQ?pageKey=735257309364250&itemId=735257309233181&pid=coupang_partners&c=AF1&deep_link_value=${deep}`
+  const shop = fitSearch([biggoItem("tw_pec_coupang", "735257309364250", 50, "透明燈泡串燈", "酷澎 Coupang", { purl })])
+  const r = await shop.search({ query: "燈泡串燈" })
+  assert.equal(r.results[0].url, "https://www.tw.coupang.com/products/735257309364250?itemId=735257309233181&vendorItemId=735257309331477")
+})
