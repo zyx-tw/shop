@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/zyx-tw/shop/compare/v0.2.0...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* **search:** fit everyday queries, mark accessories and option listings, shorter answers ([#12](https://github.com/zyx-tw/shop/issues/12)) ([cdc181b](https://github.com/zyx-tw/shop/commit/cdc181b69ae6fcfcd75e12c1a82c8fc167f28859))
+* **search:** unit price from the title, a note on missing ratings, Shopee through web_search ([#14](https://github.com/zyx-tw/shop/issues/14)) ([6e87342](https://github.com/zyx-tw/shop/commit/6e873426c57af8447d8906cb0a0deb0d747ea4c5))
+
 ## [0.2.0](https://github.com/zyx-tw/shop/compare/v0.1.0...v0.2.0) (2026-12-10)
 
 
