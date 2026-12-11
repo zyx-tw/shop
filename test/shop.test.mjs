@@ -496,3 +496,20 @@ test("search: a Coupang app link becomes its product page", async () => {
   const r = await shop.search({ query: "燈泡串燈" })
   assert.equal(r.results[0].url, "https://www.tw.coupang.com/products/735257309364250?itemId=735257309233181&vendorItemId=735257309331477")
 })
+
+test("search: unit price for packs, no unit price for a choice of sizes, a note on ratings", async () => {
+  const shop = fitSearch([
+    biggoItem("tw_pec_ybuy", "1", 115, "情人 抽取式衛生紙(100抽x10包/串)", "Yahoo購物中心"),
+    biggoItem("tw_pec_ybuy", "2", 799, "BOXMAN 抽取式衛生紙150抽12包X7串/箱", "Yahoo購物中心"),
+    biggoItem("tw_pec_ybuy", "3", 99, "抽取式衛生紙 1包 3包 6包", "Yahoo購物中心"),
+    biggoItem("tw_pec_ybuy", "4", 60, "425016→350260 現貨【no】抽取式衛生紙 2包", "Yahoo購物中心"),
+  ])
+  const r = await shop.search({ query: "抽取式衛生紙" })
+  const by = Object.fromEntries(r.results.map((o) => [o.id, o]))
+  assert.equal(by["biggo:tw_pec_ybuy-1"].unit_price, 11.5)
+  assert.deepEqual([by["biggo:tw_pec_ybuy-2"].count, by["biggo:tw_pec_ybuy-2"].unit], [84, "包"])
+  assert.equal(by["biggo:tw_pec_ybuy-3"].unit_price, undefined)
+  assert.equal(by["biggo:tw_pec_ybuy-4"].title, "現貨【no】抽取式衛生紙 2包")
+  assert.ok(r.notes.some((n) => n.startsWith("unit_price")), r.notes.join("\n"))
+  assert.ok(r.notes.some((n) => n.startsWith("4 of 4 offers have no rating")), r.notes.join("\n"))
+})
