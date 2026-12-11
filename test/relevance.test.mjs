@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { openDb } from "../lib/db.mjs"
 import { Polite } from "../lib/http.mjs"
-import { hasWord, parseQuery, score } from "../lib/relevance.mjs"
+import { hasWord, parseQuery, score, unitCount } from "../lib/relevance.mjs"
 import { Shop } from "../lib/shop.mjs"
 
 const SIX = JSON.parse(readFileSync(new URL("./six.json", import.meta.url), "utf8"))
@@ -72,4 +72,19 @@ test("everyday queries keep their products", () => {
     ["小米 行動電源", "惠香 香Q豆絲250g夾鏈袋大包裝", false],
   ]
   for (const [q, title, keep] of cases) assert.equal(score(title, parseQuery(q)).keep, keep, `${q} / ${title}`)
+})
+
+test("a title's count of units: nested packs multiply, a bare multiplier counts 件", () => {
+  const cases = [
+    ["情人 超細柔抽取式衛生紙(100抽x10包/串)", { count: 10, unit: "包" }],
+    ["BOXMAN 超輕柔抽取式衛生紙150抽12包X7串/箱", { count: 84, unit: "包" }],
+    ["《百吉牌》《親柔》抽取式衛生紙100抽*64包/箱", { count: 64, unit: "包" }],
+    ["韓國製10A大放電 18650充電鋰電池 3400mAh(2顆入)+充電器", { count: 2, unit: "顆" }],
+    ["ARIEL 超濃縮抗菌抗臭洗衣精補充包1030gx6 (抗菌去漬型)", { count: 6, unit: "件" }],
+    ["Oral-B 歐樂B iO電動牙刷刷頭8入組", { count: 8, unit: "入" }],
+    ["Samsung 三星 990 PRO 2TB NVMe M.2 2280", null],
+    ["M3*6 KM平頭 螺絲", null],
+    ["一匙靈 洗衣精補充包1.5kg 1入", null],
+  ]
+  for (const [t, want] of cases) assert.deepEqual(unitCount(t), want, t)
 })
