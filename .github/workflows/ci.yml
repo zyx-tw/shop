@@ -5,7 +5,21 @@ on:
   push:
     branches: [main]
 jobs:
+  # A merged pull request already passed these files (its tree is the squash
+  # merge's), so the push to main skips the jobs below and release ships that
+  # image. A direct push, or a main that moved, runs them.
+  built:
+    if: github.event_name == 'push'
+    uses: zyx1121/.github/.github/workflows/built.yml@main
+    permissions:
+      contents: read
+      packages: read
+    with:
+      images: '["ghcr.io/zyx-tw/shop"]'
+
   check:
+    needs: built
+    if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
     runs-on: ubuntu-latest
     # The npm package supports Node 22.13 and later; the image runs 24.
     strategy:
@@ -21,6 +35,8 @@ jobs:
       # Every source is faked: no request leaves the runner.
       - run: npm test
   image:
+    needs: built
+    if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
     uses: zyx1121/.github/.github/workflows/image.yml@main
     permissions:
       contents: read
@@ -29,7 +45,9 @@ jobs:
       images: '[{"name": "ghcr.io/zyx-tw/shop"}]'
       smoke: bash deploy/smoke.sh
   promote:
+    # A skipped job skips every job after it, so name each result.
     needs: [check, image]
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.image.result == 'success' }}
     uses: zyx1121/.github/.github/workflows/promote.yml@main
     permissions:
       contents: read
