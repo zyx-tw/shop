@@ -4,13 +4,14 @@ import { test } from "node:test"
 import { openDb } from "../lib/db.mjs"
 import { Polite } from "../lib/http.mjs"
 import { createServer } from "../lib/server.mjs"
+import { checkMcpStandard } from "./mcp-standard.mjs"
 import { Shop } from "../lib/shop.mjs"
 import { spawn } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { Client } from "@modelcontextprotocol/sdk/client/index.js"
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
+import { Client } from "@modelcontextprotocol/client"
+import { InMemoryTransport } from "@modelcontextprotocol/server"
 import { dataDir } from "../lib/datadir.mjs"
 import { makeServer } from "../lib/mcp.mjs"
 import { HOSTED_MCP, HOSTED_TEXT } from "../lib/hosted.mjs"
@@ -293,6 +294,18 @@ test("ids are checked", async () => {
   await assert.rejects(shop.item({ id: "momo:123" }), /not an item id/)
   await assert.rejects(shop.item({ id: "pchome:../x" }), /not a PChome product id/)
   await assert.rejects(shop.unwatch({ id: "pchome:DRAH31-A900J9GWV" }), /No watch/)
+})
+
+test("MCP standard: both eras, no echoed version, strict tools, a 401 challenge", async () => {
+  const { shop } = setup([])
+  const server = createServer({ shop, token: "t0k", version: "1.2.3" })
+  await new Promise((r) => server.listen(0, "127.0.0.1", r))
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/mcp`
+    await checkMcpStandard({ url, token: "t0k", realm: "shop", version: "1.2.3", readOnly: "watches" })
+  } finally {
+    server.close()
+  }
 })
 
 test("HTTP: token, MCP tools and the check API", async () => {
