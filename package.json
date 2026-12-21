@@ -1,6 +1,6 @@
 {
   "name": "@zyx-tw/shop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCP server that compares prices across Taiwan online shops (PChome 24h, and Shopee, momo, Ruten, Yahoo and more through BigGo), keeps price history and watches for drops, on your own machine with no account.",
   "mcpName": "io.github.zyx-tw/shop",
   "type": "module",

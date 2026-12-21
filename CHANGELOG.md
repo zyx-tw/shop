@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/zyx-tw/shop/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* a tool call with arguments the tool does not define is refused instead of silently ignored.
+
+### Features
+
+* **search:** fit everyday queries, mark accessories and option listings, shorter answers ([#12](https://github.com/zyx-tw/shop/issues/12)) ([cdc181b](https://github.com/zyx-tw/shop/commit/cdc181b69ae6fcfcd75e12c1a82c8fc167f28859))
+* **search:** unit price from the title, a note on missing ratings, Shopee through web_search ([#14](https://github.com/zyx-tw/shop/issues/14)) ([6e87342](https://github.com/zyx-tw/shop/commit/6e873426c57af8447d8906cb0a0deb0d747ea4c5))
+* serve MCP 2026-07-28 next to 2025 and align tools with the MCP standard ([#20](https://github.com/zyx-tw/shop/issues/20)) ([bd1112f](https://github.com/zyx-tw/shop/commit/bd1112f8abd4fed1e57dcdede94fb426840b4aaa))
+
+
+### Bug fixes
+
+* **deps:** upgrade zod to 4.6.7 ([#19](https://github.com/zyx-tw/shop/issues/19)) ([689ecbb](https://github.com/zyx-tw/shop/commit/689ecbb51fcd80b14a62552b7bb1bf60510a4956))
+
 ## [0.2.0](https://github.com/zyx-tw/shop/compare/v0.1.0...v0.2.0) (2026-12-10)
 
 
