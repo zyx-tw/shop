@@ -11,11 +11,13 @@ const data = process.env.SHOP_DATA || "./data"
 fs.mkdirSync(data, { recursive: true })
 const db = openDb(path.join(data, "shop.db"))
 const shop = new Shop({ db, http: new Polite(), checkHours: Number(process.env.SHOP_CHECK_HOURS || 6), text: HOSTED_TEXT })
-const version = process.env.SHOP_VERSION || "dev"
+// The MCP server reports the package version (SemVer); SHOP_VERSION is the image tag.
+const { version } = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8"))
+const build = process.env.SHOP_VERSION || "dev"
 const port = Number(process.env.PORT || 8080)
 
-createServer({ shop, token: process.env.SHOP_TOKEN || "", version }).listen(port, "0.0.0.0", () => {
-  console.log(`shop ${version} listens on ${port}, MCP ${process.env.SHOP_TOKEN ? "on" : "off"}`)
+createServer({ shop, token: process.env.SHOP_TOKEN || "", version, build }).listen(port, "0.0.0.0", () => {
+  console.log(`shop ${version} (${build}) listens on ${port}, MCP ${process.env.SHOP_TOKEN ? "on" : "off"}`)
 })
 for (const signal of ["SIGTERM", "SIGINT"]) {
   process.on(signal, () => {

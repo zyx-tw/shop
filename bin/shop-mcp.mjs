@@ -3,7 +3,7 @@
 // stdout carries only the protocol; every log goes to stderr.
 import fs from "node:fs"
 import path from "node:path"
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
+import { serveStdio } from "@modelcontextprotocol/server/stdio"
 import { dataDir } from "../lib/datadir.mjs"
 import { openDb } from "../lib/db.mjs"
 import { Polite } from "../lib/http.mjs"
@@ -26,8 +26,8 @@ const dir = dataDir()
 fs.mkdirSync(dir, { recursive: true })
 const db = openDb(path.join(dir, "shop.db"))
 const shop = new Shop({ db, http: new Polite(), checkHours: Number(process.env.SHOP_CHECK_HOURS || 6) })
-const server = makeServer(shop, pkg.version)
-await server.connect(new StdioServerTransport())
+// serveStdio picks the protocol era from the first message: 2025 initialize or 2026-07-28 server/discover.
+serveStdio(() => makeServer(shop, pkg.version))
 console.error(`shop ${pkg.version} on stdio, data in ${dir}`)
 
 const close = () => {

@@ -7,7 +7,8 @@ Rules for changing this repository.
 - `bin/shop-mcp.mjs`: the npm package `@zyx-tw/shop`: the MCP server over stdio on a person's own machine.
 - `app.mjs`: reads the environment and starts the hosted service.
 - `lib/server.mjs`: HTTP: `/healthz`, `/mcp`, `/api/check`, `/api/ack`, all but `/healthz` behind `SHOP_TOKEN`.
-- `lib/mcp.mjs`: the MCP tools and the instructions an agent reads. Its default wording is the npm package's.
+- `lib/mcp.mjs`: the MCP tools and the instructions an agent reads. Its default wording is the npm package's. Every tool has a title, `readOnlyHint` and `destructiveHint`, and a strict input that refuses extra arguments.
+- `lib/mcp-http.mjs`: one stateless `/mcp` for MCP 2026-07-28 (`server/discover`) and the 2025 `initialize` era.
 - `lib/hosted.mjs`: the hosted service's wording (Kilo, Taobao through `web_search`). Not in the npm package.
 - `lib/datadir.mjs`: where the npm package keeps `shop.db`.
 - `lib/shop.mjs`: what the tools do: search, item, history, watches and notices.
